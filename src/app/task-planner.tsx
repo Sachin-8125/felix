@@ -12,7 +12,10 @@ type SavedTask = {
 };
 
 type DraftRow = TaskDraft & { key: string };
-type TaskPlannerProps = { initialTasks: SavedTask[] };
+type TaskPlannerProps = {
+  initialTasks: SavedTask[];
+  initialLoadError?: string | null;
+};
 type IconName = "sparkle" | "arrow" | "check" | "plus" | "trash" | "calendar" | "lock" | "inbox";
 
 const examplePrompts = [
@@ -107,7 +110,10 @@ function errorMessage(data: unknown, fallback: string): string {
   return fallback;
 }
 
-export default function TaskPlanner({ initialTasks }: TaskPlannerProps) {
+export default function TaskPlanner({
+  initialTasks,
+  initialLoadError = null,
+}: TaskPlannerProps) {
   const [tasks, setTasks] = useState<SavedTask[]>(initialTasks);
   const [prompt, setPrompt] = useState("");
   const [draft, setDraft] = useState<DraftRow[] | null>(null);
@@ -278,7 +284,7 @@ export default function TaskPlanner({ initialTasks }: TaskPlannerProps) {
       <header className="topbar">
         <Link className="brand" href="/" aria-label="Littlelist home">
           <span className="brand-mark"><Icon name="sparkle" /></span>
-          <span className="brand-name">littlelist<span>.</span></span>
+          <span className="brand-name">felix<span>.</span></span>
         </Link>
         <div className="topbar-right">
           <span className="privacy-chip"><Icon name="lock" />Private by design</span>
@@ -379,6 +385,9 @@ export default function TaskPlanner({ initialTasks }: TaskPlannerProps) {
             </div>
 
             {success && !isDraftView && <div className="success-banner" role="status"><Icon name="check" />{success}</div>}
+            {initialLoadError && !isDraftView && (
+              <p className="inline-alert list-alert" role="alert">{initialLoadError}</p>
+            )}
 
             <div className="task-tabs" role="tablist" aria-label="Task views">
               {draft !== null && (

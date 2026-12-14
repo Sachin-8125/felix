@@ -1,22 +1,24 @@
-import { db } from "@/db";
-import { tasks } from "@/db/schema";
+import { listTasks, type TaskRecord } from "@/lib/task-storage";
 import TaskPlanner from "./task-planner";
-import { desc } from "drizzle-orm";
 import { Suspense } from "react";
 
 async function TaskPlannerWithTasks() {
-  const initialTasks = await db
-    .select({
-      id: tasks.id,
-      title: tasks.title,
-      dueDate: tasks.dueDate,
-      status: tasks.status,
-    })
-    .from(tasks)
-    .orderBy(desc(tasks.createdAt))
-    .limit(100);
+  let initialTasks: TaskRecord[] = [];
+  let initialLoadError: string | null = null;
 
-  return <TaskPlanner initialTasks={initialTasks} />;
+  try {
+    initialTasks = await listTasks();
+  } catch (error) {
+    console.error("Failed to load saved tasks:", error);
+    initialLoadError = "Your saved tasks could not be loaded. Check server logs for details.";
+  }
+
+  return (
+    <TaskPlanner
+      initialTasks={initialTasks}
+      initialLoadError={initialLoadError}
+    />
+  );
 }
 
 export default function HomePage() {
