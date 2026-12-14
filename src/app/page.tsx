@@ -2,10 +2,9 @@ import { db } from "@/db";
 import { tasks } from "@/db/schema";
 import TaskPlanner from "./task-planner";
 import { desc } from "drizzle-orm";
+import { Suspense } from "react";
 
-export const dynamic = "force-dynamic";
-
-export default async function HomePage() {
+async function TaskPlannerWithTasks() {
   const initialTasks = await db
     .select({
       id: tasks.id,
@@ -18,4 +17,12 @@ export default async function HomePage() {
     .limit(100);
 
   return <TaskPlanner initialTasks={initialTasks} />;
+}
+
+export default function HomePage() {
+  return (
+    <Suspense fallback={<main className="main-wrap">Loading tasks...</main>}>
+      <TaskPlannerWithTasks />
+    </Suspense>
+  );
 }
