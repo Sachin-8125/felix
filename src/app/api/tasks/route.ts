@@ -1,7 +1,5 @@
-import { db } from "@/db";
-import { tasks as taskTable } from "@/db/schema";
 import { MAX_TASKS, validateTaskDrafts } from "@/lib/tasks";
-import { desc } from "drizzle-orm";
+import { createTasks, listTasks } from "@/lib/task-storage";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -9,20 +7,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 export async function GET() {
   try {
-    const tasks = await db
-      .select({
-        id: taskTable.id,
-        title: taskTable.title,
-        dueDate: taskTable.dueDate,
-        status: taskTable.status,
-        createdAt: taskTable.createdAt,
-      })
-      .from(taskTable)
-      .orderBy(desc(taskTable.createdAt))
-      .limit(100);
-
-    return Response.json({ tasks });
-  } catch {
+    return Response.json({ tasks: await listTasks() });
+  } catch (error) {
+    console.error("Failed to load tasks:", error);
     return Response.json(
       { error: "Your tasks could not be loaded." },
       { status: 500 },
@@ -73,25 +60,10 @@ export async function POST(request: Request) {
   }
 
   try {
-    const savedTasks = await db
-      .insert(taskTable)
-      .values(
-        drafts.map(({ title, dueDate }) => ({
-          title,
-          dueDate,
-          status: "open" as const,
-        })),
-      )
-      .returning({
-        id: taskTable.id,
-        title: taskTable.title,
-        dueDate: taskTable.dueDate,
-        status: taskTable.status,
-        createdAt: taskTable.createdAt,
-      });
-
+    const savedTasks = await createTasks(drafts);
     return Response.json({ tasks: savedTasks }, { status: 201 });
-  } catch {
+  } catch (error) {
+    console.error("Failed to save approved tasks:", error);
     return Response.json(
       { error: "Your approved tasks could not be saved." },
       { status: 500 },
