@@ -1,40 +1,122 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Felix
 
-## Getting Started
+Felix is a Next.js task planner that turns a plain-language request into an actionable task draft. It can add, list, complete, reopen, and delete tasks, and uses an OpenAI-compatible task-drafting flow when an API key is configured.
 
-First, run the development server:
+## Features
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+- Draft multiple tasks from natural-language text.
+- Extract common relative and explicit due dates.
+- Review and approve drafts before saving them.
+- Mark tasks open or done.
+- Delete saved tasks.
+- Use a local JSON store for development or PostgreSQL in production.
+- Fall back to local task extraction if AI drafting is unavailable.
+
+## Requirements
+
+- Node.js 20.9 or newer
+- npm
+- PostgreSQL only for production storage
+
+## Local setup
+
+1. Install dependencies:
+
+   ```bash
+   npm install
+   ```
+
+2. Start the development server:
+
+   ```bash
+   npm run dev
+   ```
+
+3. Open [http://localhost:3000](http://localhost:3000).
+
+No database or environment variables are required for local development. Approved tasks are stored in `.local-data/tasks.json`.
+
+### Optional AI drafting
+
+Create a `.env.local` file in the project root to enable OpenAI task drafting:
+
+```dotenv
+OPENAI_API_KEY=your-api-key
+OPENAI_MODEL=gpt-4o-mini
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`OPENAI_MODEL` is optional. If `OPENAI_API_KEY` is missing or the request fails, Felix automatically falls back to local task extraction.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Production database setup
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Set the PostgreSQL connection string in the runtime environment:
 
-## Task storage
+```dotenv
+DATABASE_URL=postgresql://user:password@host:5432/database
+```
 
-In development, approved tasks are stored locally in `.local-data/tasks.json`, so a PostgreSQL server is not required for local use. In production, the app uses PostgreSQL through `DATABASE_URL`; configure that variable and apply the Drizzle schema before deploying.
+Apply the Drizzle schema:
 
-## Learn More
+```bash
+npx drizzle-kit push
+```
 
-To learn more about Next.js, take a look at the following resources:
+The migration command reads the PostgreSQL configuration in `drizzle.config.ts`. Update that file or provide the matching database credentials through `DATABASE_URL` before applying the schema.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+In production (`NODE_ENV=production`), task operations read from and write to PostgreSQL. The `tasks` table stores a UUID, title, optional due date, status (`open` or `done`), and timestamps.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Scripts
 
-## Deploy on Vercel
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Start the Next.js development server |
+| `npm run build` | Create a production build |
+| `npm run start` | Run the production build |
+| `npm run lint` | Run ESLint |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Before deploying, run:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+npm run lint
+npm run build
+```
+
+## API routes
+
+- `GET /api/health` - Check database connectivity.
+- `GET /api/tasks` - List up to 100 saved tasks.
+- `POST /api/tasks` - Save approved task drafts.
+- `POST /api/tasks/draft` - Draft tasks from a plain-language prompt.
+- `PATCH /api/tasks/:id` - Change a task status.
+- `DELETE /api/tasks/:id` - Delete a task.
+
+## Project structure
+
+```text
+src/
+  app/
+    page.tsx               # Task planner page
+    task-planner.tsx       # Client-side planner UI
+    api/
+      health/route.ts      # Database health check
+      tasks/route.ts       # List and create tasks
+      tasks/draft/route.ts # AI/local task drafting
+      tasks/[id]/route.ts  # Update and delete a task
+  db/
+    index.ts               # PostgreSQL pool and Drizzle client
+    schema.ts              # Task table schema
+  lib/
+    task-storage.ts        # Local JSON and PostgreSQL storage
+    tasks.ts               # Task validation and local extraction
+```
+
+## Deploy
+
+Build and start Felix with Node.js:
+
+```bash
+npm run build
+npm run start
+```
+
+Set `DATABASE_URL` and, if AI drafting is required, `OPENAI_API_KEY` in the deployment environment. Felix can be deployed to Vercel or another Next.js-compatible Node.js host. For a self-hosted deployment, expose port `3000` or configure the platform's port mapping.
